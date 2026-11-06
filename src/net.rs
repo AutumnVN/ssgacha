@@ -68,8 +68,8 @@ pub async fn do_ike_handshake(client: &reqwest::Client, region: &Region) -> Resu
         .to_vec();
     let client_ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or(0);
+        .unwrap()
+        .as_secs() as i64;
     let request = IkeReq {
         proto_version: Some(1),
         client_ts: Some(client_ts),
@@ -107,10 +107,7 @@ pub async fn do_ike_handshake(client: &reqwest::Client, region: &Region) -> Resu
     if let Some(server_ts) = response.server_ts {
         mark_server_time(server_ts);
     }
-    let server_pub = response.pub_key.unwrap_or_default();
-    if server_pub.is_empty() {
-        bail!("IKE response has no server public key");
-    }
+    let server_pub = response.pub_key;
 
     let server_public = p256::PublicKey::from_sec1_bytes(&server_pub)
         .context("IKE response has an invalid server public key")?;
@@ -122,8 +119,8 @@ pub async fn do_ike_handshake(client: &reqwest::Client, region: &Region) -> Resu
     )?;
 
     Ok(IkeResult {
-        token: response.token.unwrap_or_default(),
-        cipher: response.cipher.unwrap_or(0),
+        token: response.token,
+        cipher: response.cipher,
         session_key,
     })
 }

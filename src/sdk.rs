@@ -54,8 +54,8 @@ pub struct QuickLogin {
 fn unix_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or(0)
+        .unwrap()
+        .as_secs() as i64
 }
 
 fn token_head(
@@ -64,6 +64,7 @@ fn token_head(
     saved_token: Option<&str>,
 ) -> Result<Map<String, Value>> {
     let mut head = Map::new();
+    let now = unix_now();
 
     if region.auth_mode == AuthMode::Cn {
         let uid = credentials
@@ -79,7 +80,7 @@ fn token_head(
         head.insert("GBuildNo".into(), Value::String(String::new()));
         head.insert("PID".into(), Value::String(region.pid.into()));
         head.insert("DeviceModel".into(), Value::String(DEVICE_MODEL.into()));
-        head.insert("Time".into(), Value::Number(Number::from(unix_now())));
+        head.insert("Time".into(), Value::Number(Number::from(now)));
         head.insert("UID".into(), Value::Number(Number::from(uid)));
         head.insert("Token".into(), Value::String(credentials.token.clone()));
         head.insert(
@@ -98,7 +99,7 @@ fn token_head(
     head.insert("GBuildNo".into(), Value::String(String::new()));
     head.insert("PID".into(), Value::String(region.pid.into()));
     head.insert("DeviceModel".into(), Value::String(DEVICE_MODEL.into()));
-    head.insert("Time".into(), Value::Number(Number::from(unix_now())));
+    head.insert("Time".into(), Value::Number(Number::from(now)));
     if !credentials.uid.is_empty() {
         head.insert("UID".into(), Value::String(credentials.uid.clone()));
     }
@@ -400,10 +401,7 @@ pub async fn do_player_login(
 
     if msg_id == MSG_LOGIN_SUCCEED_ACK {
         let login_response = LoginResp::decode(&plain[2..])?;
-        return login_response
-            .token
-            .filter(|token| !token.is_empty())
-            .context("Player login returned an empty session token");
+        return Ok(login_response.token);
     }
 
     if msg_id == MSG_LOGIN_FAILED_ACK || msg_id == MSG_SYSTEM_FAILED_ACK {

@@ -104,10 +104,10 @@ message IKEReq {
 }
 
 message IKEResp {
-    optional string Token = 1;
-    optional int32 Cipher = 2;
+    required string Token = 1;
+    required int32 Cipher = 2;
     optional int64 ServerTs = 3;
-    optional bytes PubKey = 4;
+    required bytes PubKey = 4;
 }
 
 message OfficialOverseas {
@@ -138,7 +138,7 @@ message LoginReq {
 }
 
 message LoginResp {
-    optional string Token = 1;
+    required string Token = 1;
 }
 
 message Error {
@@ -154,8 +154,8 @@ message UI32 {
 
 message GachaHistory {
     repeated uint32 Ids = 1;
-    optional int64 Time = 2;
-    optional uint32 Gid = 3;
+    required int64 Time = 2;
+    required uint32 Gid = 3;
 }
 
 message GachaHistories {
@@ -180,12 +180,12 @@ message GachaInformationResp {
 }
 
 message AccInfo {
-    optional uint64 Id = 1;
+    required uint64 Id = 1;
     optional string NickName = 2;
 }
 
 message PlayerInfo {
-    optional AccInfo Acc = 1;
+    required AccInfo Acc = 1;
 }
 `;
 
@@ -419,7 +419,8 @@ function saveLogin(regionKey, uid, token, device) {
         let lines = [];
         try {
             lines = fs.readFileSync(ENV_FILE, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
-        } catch (_) {
+        } catch (err) {
+            if (err.code !== 'ENOENT') throw err;
         }
         while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
 
@@ -863,7 +864,6 @@ async function doIkeHandshake(region) {
 
     const resp = IKEResp.decode(plain.slice(2));
     if (resp.ServerTs !== undefined && resp.ServerTs !== null) markServerTime(resp.ServerTs);
-    if (!resp.PubKey || resp.PubKey.length === 0) throw new Error('IKE response has no server public key');
 
     const shared = ecdh.computeSecret(Buffer.from(resp.PubKey));
     const sessionKey = generateSessionKey(shared, Buffer.from(resp.PubKey), clientPub);
@@ -1322,9 +1322,8 @@ async function fetchGameIdentity(region, sessionToken, cipher, sessionKey) {
         MSG.playerDataReq, Buffer.alloc(0), MSG.playerDataSucceedAck,
     ));
     const player = PlayerInfo.decode(respBuf);
-    const gameUid = stringValue(player.Acc?.Id);
-    if (!gameUid || gameUid === '0') throw new Error('Player data has no game UID');
-    const gameName = stringValue(player.Acc?.NickName);
+    const gameUid = stringValue(player.Acc.Id);
+    const gameName = stringValue(player.Acc.NickName);
     return { gameUid, gameName };
 }
 
@@ -1369,7 +1368,6 @@ async function fetchRegionHistory(region, credentials, quick, metadata) {
             const histories = GachaHistories.decode(respBuf);
             const list = histories.List;
             for (const history of list) {
-                if (!history || !Array.isArray(history.Ids)) continue;
                 pulls.push({
                     bannerId: Number(history.Gid),
                     storageId,
@@ -1566,7 +1564,7 @@ function buildRegionOutput(regionKey, fetched, existingRegion, itemData) {
 
         const stats = zeroCounts();
         for (const entry of history) {
-            stats.pulls += entry.items.length || entry.ids.length || 1;
+            stats.pulls += entry.ids.length;
             for (const item of entry.items) addCounts(stats, item);
         }
         stats.byRarity = sortObjectByKey(stats.byRarity);
@@ -1665,12 +1663,7 @@ function outputFileForAccount(regionKey, gameUid) {
 function loadExistingRegion(regionKey, gameUid) {
     const file = outputFileForAccount(regionKey, gameUid);
     if (!fs.existsSync(file)) return null;
-    try {
-        return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (err) {
-        console.warn(`Could not read existing ${path.basename(file)}: ${err.message}`);
-        return null;
-    }
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 async function fetchAndWrite(region, credentials, quick, metadata) {

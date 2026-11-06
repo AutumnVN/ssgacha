@@ -38,8 +38,8 @@ fn make_header10() -> [u8; 10] {
     let now = if server_ts == i64::MIN {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_secs() as i64)
-            .unwrap_or(0)
+            .unwrap()
+            .as_secs() as i64
     } else {
         server_ts + uptime_secs() as i64 - CLIENT_SYNC_TIME.load(Ordering::Relaxed) as i64
     };

@@ -58,12 +58,8 @@ async fn fetch_game_identity(
     )
     .await?;
     let info = PlayerInfo::decode(&response[..]).context("decoding player data")?;
-    let acc = info.acc.context("Player data has no account info")?;
-    let game_uid = acc
-        .id
-        .filter(|id| *id > 0)
-        .context("Player data has no game UID")?;
-    let game_name = acc.nickname.filter(|name| !name.is_empty());
+    let game_uid = info.acc.id;
+    let game_name = info.acc.nickname.filter(|name| !name.is_empty());
     Ok((game_uid.to_string(), game_name))
 }
 
@@ -147,9 +143,9 @@ async fn fetch_region_history(
             Ok(histories) => {
                 for history in histories.list {
                     pulls.push(Pull {
-                        banner_id: history.gid.unwrap_or(0),
+                        banner_id: history.gid,
                         storage_id,
-                        time: history.time.unwrap_or(0),
+                        time: history.time,
                         ids: history.ids,
                     });
                 }
@@ -214,7 +210,7 @@ async fn fetch_and_write(
 ) -> Result<u64> {
     let fetched = fetch_region_history(client, region, credentials, quick, metadata).await?;
     let output_file = output_file_for_account(region.key, &fetched.game_uid)?;
-    let existing = load_existing_region(&output_file);
+    let existing = load_existing_region(&output_file)?;
     let region_output =
         build_region_output(region.key, &fetched, existing.as_ref(), &metadata.item_data)?;
     write_region_output(&output_file, &region_output)?;

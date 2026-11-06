@@ -12,14 +12,14 @@ pub struct IkeReq {
 
 #[derive(Clone, PartialEq, Message)]
 pub struct IkeResp {
-    #[prost(string, optional, tag = "1")]
-    pub token: Option<String>,
-    #[prost(int32, optional, tag = "2")]
-    pub cipher: Option<i32>,
+    #[prost(string, required, tag = "1")]
+    pub token: String,
+    #[prost(int32, required, tag = "2")]
+    pub cipher: i32,
     #[prost(int64, optional, tag = "3")]
     pub server_ts: Option<i64>,
-    #[prost(bytes = "vec", optional, tag = "4")]
-    pub pub_key: Option<Vec<u8>>,
+    #[prost(bytes = "vec", required, tag = "4")]
+    pub pub_key: Vec<u8>,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -70,8 +70,8 @@ pub struct LoginReq {
 
 #[derive(Clone, PartialEq, Message)]
 pub struct LoginResp {
-    #[prost(string, optional, tag = "1")]
-    pub token: Option<String>,
+    #[prost(string, required, tag = "1")]
+    pub token: String,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -96,10 +96,10 @@ pub struct Ui32 {
 pub struct GachaHistory {
     #[prost(uint32, repeated, packed = "false", tag = "1")]
     pub ids: Vec<u32>,
-    #[prost(int64, optional, tag = "2")]
-    pub time: Option<i64>,
-    #[prost(uint32, optional, tag = "3")]
-    pub gid: Option<u32>,
+    #[prost(int64, required, tag = "2")]
+    pub time: i64,
+    #[prost(uint32, required, tag = "3")]
+    pub gid: u32,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -140,14 +140,14 @@ pub struct GachaInformationResp {
 
 #[derive(Clone, PartialEq, Message)]
 pub struct AccInfo {
-    #[prost(uint64, optional, tag = "1")]
-    pub id: Option<u64>,
+    #[prost(uint64, required, tag = "1")]
+    pub id: u64,
     #[prost(string, optional, tag = "2")]
     pub nickname: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Message)]
 pub struct PlayerInfo {
-    #[prost(message, optional, tag = "1")]
-    pub acc: Option<AccInfo>,
+    #[prost(message, required, tag = "1")]
+    pub acc: AccInfo,
 }

@@ -108,7 +108,7 @@ pub fn merge_pulls(existing: &[Pull], fresh: &[Pull]) -> Vec<Pull> {
 
 fn iso_from_unix(seconds: i64) -> String {
     DateTime::<Utc>::from_timestamp(seconds, 0)
-        .unwrap_or(DateTime::<Utc>::UNIX_EPOCH)
+        .unwrap()
         .to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
@@ -135,7 +135,7 @@ fn add_counts(target: &mut Stats, item: &ItemInfo) {
     if item.rate_up.is_some() {
         target.rate_up_items += 1;
     }
-    if item.rate_up.unwrap_or(0) >= 5 {
+    if matches!(item.rate_up, Some(rarity) if rarity >= 5) {
         target.rate_up_ssr += 1;
     }
 }
@@ -184,7 +184,7 @@ fn build_spark(banner: &Banner, stats: &Stats, pity: Option<&Pity>) -> Spark {
         banner.type_.as_deref() == Some("character") && !banner.rate_up5_star.is_empty();
     let banner_pulls = pity.map(|pity| pity.gacha_total_times);
     let counted_pulls = if sparkable {
-        stats.items.max(banner_pulls.unwrap_or(0) as u64)
+        banner_pulls.map_or(stats.items, |pulls| stats.items.max(pulls as u64))
     } else {
         stats.items
     };
@@ -378,13 +378,7 @@ pub fn build_region_output(
 
         let mut stats = Stats::default();
         for entry in &history {
-            stats.pulls += if !entry.items.is_empty() {
-                entry.items.len() as u64
-            } else if !entry.ids.is_empty() {
-                entry.ids.len() as u64
-            } else {
-                1
-            };
+            stats.pulls += entry.ids.len() as u64;
             for item in &entry.items {
                 add_counts(&mut stats, item);
             }
@@ -492,23 +486,15 @@ pub fn output_file_for_account(region_key: &str, game_uid: &str) -> Result<PathB
     Ok(std::env::current_dir()?.join(format!("gacha.{id}.{region_key}.json")))
 }
 
-pub fn load_existing_region(path: &Path) -> Option<ExistingRegion> {
+pub fn load_existing_region(path: &Path) -> Result<Option<ExistingRegion>> {
     if !path.exists() {
-        return None;
+        return Ok(None);
     }
-    let text = fs::read_to_string(path).ok()?;
-    match serde_json::from_str(&text) {
-        Ok(region) => Some(region),
-        Err(error) => {
-            eprintln!(
-                "Could not read existing {}: {error}",
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("region file")
-            );
-            None
-        }
-    }
+    let text = fs::read_to_string(path)
+        .with_context(|| format!("reading existing {}", path.display()))?;
+    let region = serde_json::from_str(&text)
+        .with_context(|| format!("parsing existing {}", path.display()))?;
+    Ok(Some(region))
 }
 
 fn pretty_json<T: Serialize>(value: &T) -> Result<String> {

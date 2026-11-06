@@ -74,7 +74,11 @@ pub fn load_saved_login(region_key: &str) -> Option<SavedLogin> {
 
 pub fn save_login(region_key: &str, uid: &str, token: &str, device: &str) -> Result<()> {
     let path = env_path()?;
-    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let existing = match fs::read_to_string(&path) {
+        Ok(existing) => existing,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
     fs::write(path, merge_login(&existing, region_key, uid, token, device))?;
     Ok(())
 }
