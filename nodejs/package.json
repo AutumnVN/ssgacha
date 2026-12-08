@@ -19,7 +19,6 @@
     "protobufjs": "^8.8.1"
   },
   "private": true,
-  "packageManager": "pnpm@12.4.2",
   "devDependencies": {
     "esbuild": "^0.28.2"
   }
