@@ -81,7 +81,9 @@ fn is_credential_file(file: &Path) -> bool {
         .and_then(|name| name.to_str())
         .map(|name| {
             let n = name.to_ascii_lowercase();
-            n.starts_with("yosdk_userinfo") || n == "sdk_cn_official_userinfo"
+            n.starts_with("yosdk_userinfo")
+                || n == "sdk_cn_official_userinfo"
+                || n == "sdk_cn_bilibili_userinfo"
         })
         .unwrap_or(false)
 }
@@ -177,6 +179,15 @@ fn find_yosdk_files() -> Vec<PathBuf> {
                 if cn.is_file() {
                     files.push(cn);
                 }
+                let cn_bilibili = company
+                    .path()
+                    .join("xtlr_bilibili")
+                    .join("CN_SDK_Cache")
+                    .join("bilibili")
+                    .join("sdk_cn_bilibili_userinfo");
+                if cn_bilibili.is_file() {
+                    files.push(cn_bilibili);
+                }
             }
         }
     }
@@ -237,6 +248,9 @@ fn yosdk_region_from_file(file: &Path) -> Option<&'static str> {
 
     if lower == "sdk_cn_official_userinfo" {
         return Some("cn");
+    }
+    if lower == "sdk_cn_bilibili_userinfo" {
+        return Some("cn_bilibili");
     }
     if !lower.starts_with("yosdk_userinfo") {
         return None;
