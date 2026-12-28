@@ -93,7 +93,17 @@ async fn fetch_region_history(
         &quick.account_login_token,
         &quick.account_uid,
     )
-    .await?;
+    .await
+    .map_err(|error| {
+        if region.skip_quick_login {
+            error.context(format!(
+                "{} cached login failed; reopen the game to refresh its credential file",
+                region.label
+            ))
+        } else {
+            error
+        }
+    })?;
     if session_token.is_empty() {
         bail!("Player login returned an empty session token");
     }
@@ -224,11 +234,18 @@ fn generated_device() -> Option<String> {
         .or_else(|| device::get_unity_device_unique_identifier().map(str::to_string))
 }
 
+fn saved_login_for(region: &Region) -> Option<session::SavedLogin> {
+    if region.skip_quick_login {
+        return None;
+    }
+    session::load_saved_login(region.key)
+}
+
 async fn try_saved_login(
     client: &reqwest::Client,
     region: &Region,
 ) -> Option<(Credentials, QuickLogin)> {
-    let saved = session::load_saved_login(region.key)?;
+    let saved = saved_login_for(region)?;
     let device = if saved.device.is_empty() {
         match generated_device() {
             Some(device) => device,
@@ -322,7 +339,7 @@ async fn login_with_email(
     }
 
     let device = generated_device().context("Could not determine device ID")?;
-    let saved_uid = session::load_saved_login(region.key)
+    let saved_uid = saved_login_for(region)
         .map(|saved| saved.uid)
         .unwrap_or_default();
     let email = prompt(&format!("Yostar email ({}): ", region.label))?;
@@ -368,7 +385,7 @@ async fn run() -> Result<()> {
             let has_game_credentials = find_yosdk_credentials(region.key)
                 .map(|credentials| !credentials.is_empty())
                 .unwrap_or(false);
-            let has_saved_login = session::load_saved_login(region.key).is_some();
+            let has_saved_login = saved_login_for(region).is_some();
             has_game_credentials || has_saved_login
         })
         .collect();
@@ -445,7 +462,7 @@ async fn run() -> Result<()> {
             }
         }
 
-        if !region_success && session::load_saved_login(region.key).is_some() {
+        if !region_success && saved_login_for(region).is_some() {
             if let Some((credentials, quick)) = try_saved_login(&client, region).await {
                 match fetch_and_write(&client, region, &credentials, &quick, &metadata).await {
                     Ok(pulls) => {
