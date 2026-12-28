@@ -22,6 +22,9 @@ pub struct Region {
     pub pid: &'static str,
     pub data_path: &'static str,
     pub sdk_version: &'static str,
+    pub channel: &'static str,
+    pub login_channel: &'static str,
+    pub skip_quick_login: bool,
     pub login_field: LoginField,
     pub auth_mode: AuthMode,
 }
@@ -34,9 +37,9 @@ pub const SPARK_THRESHOLD: u64 = 120;
 
 pub const DATA_BASE: &str = "https://raw.githubusercontent.com/AutumnVN/ss-data/refs/heads/main";
 
-pub const REGION_ORDER: [&str; 5] = ["en", "jp", "kr", "tw", "cn"];
+pub const REGION_ORDER: [&str; 6] = ["en", "jp", "kr", "tw", "cn", "cn_bilibili"];
 
-pub const REGIONS: [Region; 5] = [
+pub const REGIONS: [Region; 6] = [
     Region {
         key: "en",
         label: "EN",
@@ -47,6 +50,9 @@ pub const REGIONS: [Region; 5] = [
         auth_lang: "en",
         pid: "US-NOVA",
         data_path: "EN",
+        channel: "pc",
+        login_channel: "Official",
+        skip_quick_login: false,
         sdk_version: SDK_VERSION,
         login_field: LoginField::OfficialOverseas,
         auth_mode: AuthMode::Normal,
@@ -61,6 +67,9 @@ pub const REGIONS: [Region; 5] = [
         auth_lang: "ja",
         pid: "JP-NOVA",
         data_path: "JP",
+        channel: "pc",
+        login_channel: "Official",
+        skip_quick_login: false,
         sdk_version: SDK_VERSION,
         login_field: LoginField::OfficialOverseas,
         auth_mode: AuthMode::Normal,
@@ -75,6 +84,9 @@ pub const REGIONS: [Region; 5] = [
         auth_lang: "ko",
         pid: "KR-NOVA",
         data_path: "KR",
+        channel: "pc",
+        login_channel: "Official",
+        skip_quick_login: false,
         sdk_version: SDK_VERSION,
         login_field: LoginField::OfficialOverseas,
         auth_mode: AuthMode::Normal,
@@ -89,6 +101,9 @@ pub const REGIONS: [Region; 5] = [
         auth_lang: "zh-Hant",
         pid: "TW-NOVA",
         data_path: "TW",
+        channel: "pc",
+        login_channel: "Official",
+        skip_quick_login: false,
         sdk_version: SDK_VERSION,
         login_field: LoginField::OfficialOverseas,
         auth_mode: AuthMode::Normal,
@@ -103,6 +118,26 @@ pub const REGIONS: [Region; 5] = [
         auth_lang: "ChineseSimplified",
         pid: "CN-NOVA",
         data_path: "CN",
+        channel: "official",
+        login_channel: "Official",
+        skip_quick_login: false,
+        sdk_version: SDK_VERSION_CN,
+        login_field: LoginField::Official,
+        auth_mode: AuthMode::Cn,
+    },
+    Region {
+        key: "cn_bilibili",
+        label: "CN (Bilibili)",
+        sdk_url: "https://sdk-api.yostar.cn",
+        server_url: "https://nova.yostar.cn",
+        garble_key: b"QW*Wi7fKjLk!T82Qf2nEGZA%nSC!D9qV",
+        language: "zh_CN",
+        auth_lang: "ChineseSimplified",
+        pid: "CN-NOVA",
+        data_path: "CN",
+        channel: "bilibili",
+        login_channel: "Bilibili",
+        skip_quick_login: true,
         sdk_version: SDK_VERSION_CN,
         login_field: LoginField::Official,
         auth_mode: AuthMode::Cn,
@@ -121,6 +156,7 @@ pub fn normalize_region(value: &str) -> Option<&'static str> {
         "kr" | "ko" => "kr",
         "tw" | "zh-tw" => "tw",
         "cn" | "zh-cn" | "zh" => "cn",
+        "cn-bilibili" | "cn-bili" | "bilibili" | "bili" => "cn_bilibili",
         _ => return None,
     })
 }

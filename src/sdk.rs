@@ -66,31 +66,7 @@ fn token_head(
     let mut head = Map::new();
     let now = unix_now();
 
-    if region.auth_mode == AuthMode::Cn {
-        let uid = credentials
-            .uid
-            .parse::<u64>()
-            .context("CN account UID is not a number")?;
-        head.insert("Channel".into(), Value::String("official".into()));
-        head.insert("Platform".into(), Value::String("pc".into()));
-        head.insert("Lang".into(), Value::String(region.auth_lang.into()));
-        head.insert("DeviceID".into(), Value::String(credentials.device.clone()));
-        head.insert("Version".into(), Value::String(region.sdk_version.into()));
-        head.insert("GVersionNo".into(), Value::String(CLIENT_VERSION.into()));
-        head.insert("GBuildNo".into(), Value::String(String::new()));
-        head.insert("PID".into(), Value::String(region.pid.into()));
-        head.insert("DeviceModel".into(), Value::String(DEVICE_MODEL.into()));
-        head.insert("Time".into(), Value::Number(Number::from(now)));
-        head.insert("UID".into(), Value::Number(Number::from(uid)));
-        head.insert("Token".into(), Value::String(credentials.token.clone()));
-        head.insert(
-            "RID".into(),
-            Value::String(uuid::Uuid::new_v4().to_string()),
-        );
-        return Ok(head);
-    }
-
-    head.insert("Channel".into(), Value::String("pc".into()));
+    head.insert("Channel".into(), Value::String(region.channel.into()));
     head.insert("Platform".into(), Value::String("pc".into()));
     head.insert("Lang".into(), Value::String(region.auth_lang.into()));
     head.insert("DeviceID".into(), Value::String(credentials.device.clone()));
@@ -100,14 +76,28 @@ fn token_head(
     head.insert("PID".into(), Value::String(region.pid.into()));
     head.insert("DeviceModel".into(), Value::String(DEVICE_MODEL.into()));
     head.insert("Time".into(), Value::Number(Number::from(now)));
-    if !credentials.uid.is_empty() {
-        head.insert("UID".into(), Value::String(credentials.uid.clone()));
-    }
-    head.insert("Token".into(), Value::String(String::new()));
-    if let Some(saved_token) = saved_token {
-        head.insert("Token".into(), Value::String(saved_token.to_string()));
-    }
 
+    if region.auth_mode == AuthMode::Cn {
+        let uid = credentials
+            .uid
+            .parse::<u64>()
+            .context("CN account UID is not a number")?;
+
+        head.insert("UID".into(), Value::Number(Number::from(uid)));
+        head.insert("Token".into(), Value::String(credentials.token.clone()));
+        head.insert(
+            "RID".into(),
+            Value::String(uuid::Uuid::new_v4().to_string()),
+        );
+    } else {
+        if !credentials.uid.is_empty() {
+            head.insert("UID".into(), Value::String(credentials.uid.clone()));
+        }
+        head.insert("Token".into(), Value::String(String::new()));
+        if let Some(saved_token) = saved_token {
+            head.insert("Token".into(), Value::String(saved_token.to_string()));
+        }
+    }
     Ok(head)
 }
 
@@ -339,6 +329,17 @@ pub async fn get_account_login_token(
     region: &Region,
     credentials: &Credentials,
 ) -> Result<QuickLogin> {
+    if region.skip_quick_login {
+        // CN Bilibili Server Does not support quick login (Code 100500), need skip this.
+        println!(
+            "Skipping quick-login for {}; using cached Yostar token...",
+            region.label
+        );
+        return Ok(QuickLogin {
+            account_login_token: credentials.token.clone(),
+            account_uid: credentials.uid.clone(),
+        });
+    }
     println!("Found saved Yostar token; trying quick-login...");
     quick_login(client, region, credentials, &credentials.token).await
 }
@@ -356,7 +357,7 @@ pub async fn do_player_login(
     let mut login = LoginReq {
         platform: Some(3),
         language: Some(region.language.to_string()),
-        channel: Some("Official".to_string()),
+        channel: Some(region.login_channel.to_string()),
         device: Some(credentials.device.clone()),
         version: Some(CLIENT_VERSION.to_string()),
         ..Default::default()
